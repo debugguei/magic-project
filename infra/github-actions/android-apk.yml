@@ -1,0 +1,68 @@
+# Gera o APK do app na nuvem do GitHub (não precisa de Android Studio).
+# Roda a cada push na main/master e também pelo botão "Run workflow" (aba Actions).
+# O APK fica em: Actions > última execução > Artifacts > magic-cards-apk
+#
+# Endereço da API no APK: src/environments/environment.prod.ts (apiUrl).
+# Ou, sem mexer no código: Settings > Secrets and variables > Actions > Variables > New variable
+#   nome API_URL, valor https://<seu-subdominio>.discloud.app/api
+name: APK Android
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Código
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Java 17 (Capacitor 6)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Dependências
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Endereço da API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            sed -i "s#https://SEU-SUBDOMINIO.discloud.app/api#${API_URL}#" src/environments/environment.prod.ts
+          fi
+          if grep -q "SEU-SUBDOMINIO" src/environments/environment.prod.ts; then
+            echo "::warning::environment.prod.ts ainda tem SEU-SUBDOMINIO: o APK vai abrir, mas não vai achar a API. Configure a variável API_URL ou edite o arquivo."
+          fi
+          grep "apiUrl" src/environments/environment.prod.ts
+
+      - name: Build web (produção)
+        run: npx ng build --configuration production
+
+      - name: Copiar o site pro projeto Android
+        run: npx cap sync android
+
+      - name: Build do APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: magic-cards-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

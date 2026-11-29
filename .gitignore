@@ -1,0 +1,46 @@
+# Raiz do monorepo magic-project.
+# Os três repo-* são submódulos (repositórios separados), cada um com o próprio .gitignore.
+# Aqui ficam: api-core/, docs/, infra/ e os READMEs.
+
+# Segredos: NUNCA vão pro git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Pacotes da Discloud (levam os .env com as chaves)
+dist/
+
+# Dependências e build
+node_modules/
+target/
+api-core/public/
+
+# Gerados
+*.log
+.cache_ia.json
+__pycache__/
+
+# SO / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Inútil pro projeto / só existe na sua máquina
+infra/legado/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+*.pt
+*.apk
+*.aab
+*.zip
+*.tgz
+*.tmp
+*.bak
+.claude/

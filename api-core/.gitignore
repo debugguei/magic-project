@@ -1,0 +1,10 @@
+node_modules/
+npm-debug.log*
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Site copiado do repo-dev-mobile/www pelo infra/empacotar-discloud.mjs
+public/

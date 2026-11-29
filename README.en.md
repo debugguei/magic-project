@@ -6,12 +6,14 @@
 An event-driven social network for book readers. Users can identify and add books to their digital shelves simply by taking a picture of the book cover. The system processes the image using Computer Vision and Large Language Models (LLMs) to automatically extract structured data (Title, Author, Publisher).
 
 ### Architecture & Technologies
-This project relies on a distributed architecture built on the AWS ecosystem, running natively on Windows without Docker:
+Distributed architecture: the API, the website and the worker run on Discloud and everything else uses free services, without Docker:
 * **Frontend:** Ionic / Angular (Mobile App)
-* **Storage & Queues:** AWS S3 (image storage) and AWS SQS (message queuing)
-* **Computer Vision & AI:** AWS Rekognition (OCR) and Llama 3 via Amazon Bedrock (LLM)
-* **Database:** Amazon DynamoDB
-* **Distributed Worker:** Multithreaded C++ application compiled with MinGW for queue polling and parallel processing
+* **REST API:** Node.js + Express in `api-core/` (JWT auth, collection, decks, feed, scans) — contract in `docs/contracts/`
+* **Hosting:** Discloud (API + website as one `site` app, worker as a second app); RabbitMQ on CloudAMQP (free plan); Android APK built by GitHub Actions
+* **Queue:** RabbitMQ (quorum queue with redelivery and DLQ)
+* **Database & images:** Neon Postgres (free plan); scan photos are stored in the database
+* **Computer Vision & AI:** vision model on Groq (free plan) + Scryfall validation; OpenCV preprocessing in `repo-processamento-imagem`
+* **Distributed Worker:** Multithreaded Java 17 (Maven) application for queue polling and parallel processing
 
 ### Repository & Folder Structure
 This is a monorepo containing three independent child repositories (Git Submodules). Below is the macro structure of the ecosystem:
@@ -32,9 +34,9 @@ This is a monorepo containing three independent child repositories (Git Submodul
 │   ├── utils/                      # Execution time and accuracy metrics
 │   └── .env                        # AWS credentials (Git-ignored)
 │
-└── repo-comp-distribuida/          # Distributed Worker Repository (C++)
+└── repo-comp-distribuida/          # Distributed Worker Repository (Java)
     ├── src/mensageria/             # AWS SQS polling scripts
     ├── src/paralelismo/            # Thread pool and concurrency manager
     ├── src/orquestrador/           # Service orchestration (Image -> LLM -> DynamoDB)
     ├── .env                        # Environment variables
-    └── Makefile                    # MinGW compilation rules for Windows
+    └── pom.xml                     # Dependencies and build (Maven)
