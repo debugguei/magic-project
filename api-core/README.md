@@ -1,56 +1,54 @@
-# api-core — API REST (Node + Express + Postgres)
+# api-core · API do Grimório
 
-Backend que o `repo-dev-mobile` chama em `http://<servidor>:3000/api`: login, perfil, coleção, decks, busca de cartas (Scryfall), leitura de carta por foto e a parte social (feed, curtidas, comentários, seguir).
+Servidor que une todas as partes do sistema. É a única porta de entrada do app: cuida das contas, da coleção, dos decks e da parte social, recebe as fotos das cartas e entrega os pedidos de leitura ao worker por uma fila. Também serve o site (a versão web do app).
 
-| Peça | Onde |
-| --- | --- |
-| Banco | Postgres no Neon (tabelas em `infra/schema.sql`) |
-| Fotos | No próprio Postgres (tabela `scan_images`), por URL assinada |
-| Fila pro worker | RabbitMQ (CloudAMQP), fila `scans` |
-| Dados de cartas | Scryfall |
+## Para que serve
+- **Contas:** cadastro e login com token (JWT); perfil e nome de usuário; um administrador é criado a partir de variáveis de ambiente.
+- **Coleção e decks:** guarda as cartas de cada usuário e os decks, inclusive as cartas lidas pela câmera.
+- **Busca de cartas:** consulta o Scryfall e devolve os dados no formato que o app usa.
+- **Leitura por foto:** recebe a foto, registra o pedido e publica na fila; não espera a leitura terminar.
+- **Social:** feed, posts, curtidas, comentários e seguir outros usuários.
+- **Administração:** visão geral do sistema para administradores.
 
-## Rodar
-
-```bash
-cd api-core
-npm install
-cp .env.example .env     # DATABASE_URL, PUBLIC_URL, RABBITMQ_URL, JWT_SECRET
-npm start                # ou: npm run dev
-```
-
-Teste: `curl http://localhost:3000/api/health` → `{"ok":true,"db":{"ok":true},"rabbit":{"ok":true,...}}`.
-
-A API escuta em `0.0.0.0`. Na Discloud ela roda como `TYPE=site` com `PORT=8080` e também serve o site (pasta `public/`, gerada pelo `infra/empacotar-discloud.mjs`): o app usa `https://<subdominio>.discloud.app/api`.
+## Como a API fica rápida
+A leitura de uma carta demora alguns segundos. A API não espera: ela grava o scan, publica `{ scanId, userId, imagePath }` na fila `scans` do RabbitMQ e responde. O worker faz o trabalho e atualiza o status no banco; o app consulta `GET /api/scans/:id` até o resultado sair.
 
 ## Fluxo da foto
+1. `POST /api/scans` cria o scan (`PENDING`) e devolve um endereço assinado de envio, válido por 2 horas.
+2. `PUT /api/images/:id` recebe a foto e a grava no Postgres. A assinatura é um HMAC, então só quem pediu o scan consegue enviar.
+3. `POST /api/scans/:id/uploaded` confere que a foto chegou, publica na fila e muda o status para `QUEUED`.
+4. `GET /api/scans/:id` mostra o andamento: `PROCESSING`, `DONE`, `NEEDS_REVIEW`, `NO_TEXT` ou `ERROR`.
 
-1. `POST /api/scans` → cria o scan (`PENDING`) e devolve `uploadUrl` (URL assinada da própria API, `PUT /api/images/:id`, vale 2 h).
-2. O app faz `PUT` da foto em `uploadUrl`.
-3. `POST /api/scans/:id/uploaded` → a API confere que a foto chegou e publica `{ scanId, userId, imagePath }` no RabbitMQ (`QUEUED`).
-4. O worker processa; o app consulta `GET /api/scans/:id` até `DONE`.
+Um scan que fica em `PENDING` sem foto no banco significa que o envio (passo 2) falhou.
 
 ## Rotas
+Contrato completo, com os formatos de entrada e saída, em `docs/contracts/`. As rotas marcadas com ✓ exigem o cabeçalho `Authorization: Bearer <token>`.
 
-Contrato completo com os JSONs: `docs/contracts/api.md`.
+| Rota | Auth | O que faz |
+|---|---|---|
+| `GET /api/health` | | Mostra se o banco e o RabbitMQ estão respondendo |
+| `POST /api/auth/register`, `POST /api/auth/login` | | Cria conta e entra; devolve token e usuário |
+| `GET /api/cards/search`, `GET /api/cards/:id` | | Busca e detalhe de cartas (Scryfall) |
+| `GET/PATCH /api/profile` | ✓ | Perfil e nome de usuário |
+| `GET/POST /api/collection`, `POST /api/collection/bulk` | ✓ | Coleção do usuário |
+| `GET/POST /api/decks`, `POST /api/decks/:id/cards`, `.../cards/bulk` | ✓ | Decks e suas cartas |
+| `POST /api/scans`, `POST /api/scans/:id/uploaded`, `GET /api/scans/:id` | ✓ | Leitura de carta por foto |
+| `PUT /api/images/:id` | assinatura | Recebe a foto do scan |
+| `GET /api/feed`, `POST /api/posts`, `GET /api/posts/:id` | ✓ | Feed e posts |
+| `POST/DELETE /api/posts/:id/like`, `GET/POST /api/posts/:id/comments` | ✓ | Curtidas e comentários |
+| `GET /api/users/:id/posts`, `POST/DELETE /api/users/:id/follow` | ✓ | Perfil social e seguir |
 
-| Método e rota | Auth | O que faz |
-| --- | --- | --- |
-| `GET /api/health` | — | Banco e RabbitMQ respondendo? |
-| `POST /api/auth/register` · `POST /api/auth/login` | — | Devolve `{ token, user }` |
-| `GET /api/cards/search?q=&color=` · `GET /api/cards/:id` | — | Scryfall |
-| `GET /api/profile` · `PATCH /api/profile/username` · `PATCH /api/profile` | ✓ | Perfil |
-| `GET /api/collection` · `POST /api/collection` · `POST /api/collection/bulk` | ✓ | Coleção (inclui as cartas lidas pela câmera) |
-| `GET /api/decks` · `POST /api/decks` · `POST /api/decks/:id/cards` · `POST /api/decks/:id/cards/bulk` | ✓ | Decks |
-| `POST /api/scans` · `POST /api/scans/:id/uploaded` · `GET /api/scans/:id` | ✓ | Leitura de carta por foto |
-| `GET /api/feed` · `POST /api/posts` · `GET /api/posts/:id` | ✓ | Feed e posts |
-| `POST`/`DELETE /api/posts/:id/like` · `GET`/`POST /api/posts/:id/comments` | ✓ | Curtidas e comentários |
-| `GET /api/users/:id/posts` · `POST`/`DELETE /api/users/:id/follow` | ✓ | Perfil social |
+## Dados e serviços
+| O quê | Onde |
+|---|---|
+| Usuários, coleção, decks, feed, scans e fotos | PostgreSQL (Neon); tabelas em `infra/schema.sql`, criadas e atualizadas automaticamente quando a API inicia |
+| Fila de leitura | RabbitMQ (CloudAMQP), fila `scans` |
+| Dados de cartas | Scryfall |
 
-✓ = header `Authorization: Bearer <token>`.
-
-## Erros comuns
-
-- `/api/health` com `db.ok: false`: confira o `DATABASE_URL` (tem que ser o **Session pooler**, não a conexão direta).
-- `rabbit.ok: false`: RabbitMQ parado (`sudo systemctl status rabbitmq-server`) ou usuário/senha errados.
-- `503 Tabelas não existem`: rode `infra/schema.sql` no SQL Editor do Neon.
-- Upload falha com 403: link expirado ou `PUBLIC_URL` errado; com 500, falta a tabela `scan_images` (rode o `schema.sql` de novo).
+## Organização
+| Pasta | Conteúdo |
+|---|---|
+| `src` | Código da API: rotas, acesso ao banco, publicação na fila e autenticação |
+| `public` | Site gerado a partir do app (copiado no empacotamento, não versionado) |
+| `schema.sql` | Cópia do esquema do banco usada na inicialização (copiada no empacotamento) |
+| `discloud.config` | Configuração de hospedagem (aplicativo do tipo site, porta 8080) |

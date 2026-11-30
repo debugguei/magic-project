@@ -1,15 +1,4 @@
-"""
-Testa a IA sozinha, antes de subir servidor: manda a foto de uma carta pro Groq
-(mesmo prompt do worker) e confere o resultado no Scryfall.
-
-Só usa a biblioteca padrão do Python, não precisa instalar nada.
-
-Uso:
-  PowerShell:  $env:GROQ_API_KEY="<chave>";  python infra/teste-ia.py caminho\\da\\carta.jpg
-  Bash:        GROQ_API_KEY=<chave> python3 infra/teste-ia.py caminho/da/carta.jpg
-
-Opcional: GROQ_MODEL=<outro modelo com visão> (padrão qwen/qwen3.8-27b)
-"""
+# testa a IA de leitura sozinha e confere o resultado no Scryfall
 import base64
 import json
 import os

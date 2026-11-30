@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Teste de ponta a ponta pela API, sem o app: faz o que o celular faria.
-#   1) cria/loga um usuário de teste  2) pede a URL de upload  3) sobe a foto pela URL assinada da API
-#   4) avisa a API (que publica no RabbitMQ)  5) espera o worker terminar
-#
-# Uso: bash infra/teste-scan.sh foto-de-uma-carta.jpg [http://localhost:3000/api]
+# testa o fluxo de scan de ponta a ponta pela API
 set -euo pipefail
 
 FOTO=${1:?passe o caminho de uma foto de carta}
