@@ -132,6 +132,7 @@ if (fs.existsSync(path.join(WEB, 'index.html'))) {
 } else {
   warn('sem site: não achei repo-dev-mobile/www/index.html (rode "npm run build" no repo-dev-mobile). A API sobe mesmo assim.');
 }
+fs.copyFileSync(path.join(ROOT, 'infra', 'schema.sql'), path.join(API, 'schema.sql'));
 const apiFiles = collect(API, new Set(['node_modules', '.git', '.gitignore', 'npm-debug.log']));
 if (!problems.length) {
   writeZip(path.join(DIST, 'magic-api.zip'), apiFiles);

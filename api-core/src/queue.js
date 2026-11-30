@@ -48,3 +48,19 @@ export async function queueHealth() {
     return { ok: false, error: err.message };
   }
 }
+
+export async function queueStats() {
+  try {
+    const ch = await channel();
+    const [main, dlq] = await Promise.all([ch.checkQueue(config.queue), ch.checkQueue(`${config.queue}.dlq`)]);
+    return {
+      ok: true,
+      queue: config.queue,
+      waiting: main.messageCount,
+      consumers: main.consumerCount,
+      deadLettered: dlq.messageCount,
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}

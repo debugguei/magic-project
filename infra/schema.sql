@@ -1,5 +1,5 @@
 -- Banco da MTG Collection Social Network (Postgres do Neon; funciona em qualquer Postgres 14+).
--- Rode uma vez no Neon: SQL Editor > cole tudo > Run. Pode rodar de novo sem problema.
+-- A API roda este arquivo sozinha toda vez que sobe (api-core/src/migrate.js). Rodar à mão no SQL Editor do Neon também funciona.
 
 create extension if not exists pgcrypto;  -- gen_random_uuid()
 
@@ -11,8 +11,10 @@ create table if not exists users (
   handle          text not null,
   password_hash   text not null,
   favorite_format text not null default 'Commander / EDH',
+  is_admin        boolean not null default false,
   created_at      timestamptz not null default now()
 );
+alter table users add column if not exists is_admin boolean not null default false;
 
 -- Leitura de carta por foto. A API cria (PENDING), o worker atualiza.
 -- PENDING -> QUEUED -> PROCESSING -> DONE | NO_TEXT | NEEDS_REVIEW | ERROR

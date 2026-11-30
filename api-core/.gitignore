@@ -8,3 +8,6 @@ npm-debug.log*
 
 # Site copiado do repo-dev-mobile/www pelo infra/empacotar-discloud.mjs
 public/
+
+# Copia gerada pelo infra/empacotar-discloud.mjs (o original é infra/schema.sql)
+schema.sql

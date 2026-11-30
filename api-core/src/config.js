@@ -15,4 +15,7 @@ export const config = {
   queue: process.env.QUEUE ?? 'scans',
   jwtSecret: need('JWT_SECRET'),
   corsOrigins: process.env.CORS_ORIGINS ?? '*',
+  adminEmail: (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase(),
+  adminPassword: process.env.ADMIN_PASSWORD ?? '',
+  adminUsername: (process.env.ADMIN_USERNAME ?? 'admin').trim() || 'admin',
 };

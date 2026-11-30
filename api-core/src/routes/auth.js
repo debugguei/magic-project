@@ -12,6 +12,7 @@ export function publicProfile(u, counts = {}) {
     handle: u.handle,
     email: u.email,
     isGuest: false,
+    isAdmin: Boolean(u.is_admin),
     favoriteFormat: u.favorite_format ?? 'Commander / EDH',
     totalCards: counts.totalCards ?? 0,
     totalDecks: counts.totalDecks ?? 0,

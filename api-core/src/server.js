@@ -6,7 +6,8 @@ import cors from 'cors';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { queueHealth } from './queue.js';
-import { HttpError, requireAuth } from './auth.js';
+import { HttpError, requireAdmin, requireAuth } from './auth.js';
+import { ensureAdmin, migrate } from './migrate.js';
 import { authRoutes } from './routes/auth.js';
 import { cardRoutes } from './routes/cards.js';
 import { profileRoutes } from './routes/profile.js';
@@ -15,6 +16,7 @@ import { deckRoutes } from './routes/decks.js';
 import { scanRoutes } from './routes/scans.js';
 import { imageRoutes } from './routes/images.js';
 import { socialRoutes } from './routes/social.js';
+import { adminRoutes } from './routes/admin.js';
 
 const app = express();
 app.set('trust proxy', true);
@@ -37,6 +39,7 @@ api.use('/profile', profileRoutes);
 api.use('/collection', collectionRoutes);
 api.use('/decks', deckRoutes);
 api.use('/scans', scanRoutes);
+api.use('/admin', requireAdmin, adminRoutes);
 api.use('/', socialRoutes);
 
 app.use('/api', api);
@@ -70,6 +73,13 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: 'Erro interno' });
 });
+
+try {
+  await migrate();
+  await ensureAdmin();
+} catch (err) {
+  console.error('Não consegui preparar o banco:', err.message);
+}
 
 app.listen(config.port, '0.0.0.0', () => {
   console.log(`api-core em http://localhost:${config.port}/api  (fila ${config.queue})`);
