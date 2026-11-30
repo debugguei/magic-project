@@ -1,6 +1,6 @@
 # Contrato da API (api-core)
 
-Base: `https://<subdominio>.discloud.app/api` (local: `http://localhost:3000/api`).
+Base: `https://<subdominio>.discloud.dev/api` (local: `http://localhost:3000/api`).
 Rotas marcadas com 🔒 exigem `Authorization: Bearer <token>`; o `auth.interceptor.ts` do app já manda.
 Erros sempre vêm como `{ "error": "mensagem" }` com o status HTTP certo (400, 401, 404, 409, 503).
 

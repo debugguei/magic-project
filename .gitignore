@@ -44,3 +44,13 @@ venv/
 *.tmp
 *.bak
 .claude/
+*.keystore
+*.jks
+*.sqlite
+*.db
+local.properties
+settings.local.json
+*.p12
+id_rsa*
+*.env
+api-core/schema.sql

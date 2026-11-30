@@ -9,7 +9,7 @@ app --POST /scans/{id}/uploaded-> API --(confere a foto)--> RabbitMQ "scans" -->
 app --GET /scans/{id} (a cada 2 s)--> API --> Postgres
 ```
 
-Base: `https://<subdominio>.discloud.app/api`. Todas as rotas `/scans` exigem `Authorization: Bearer <token>`; a rota da foto (`/images`) é autorizada pela assinatura do link.
+Base: `https://<subdominio>.discloud.dev/api`. Todas as rotas `/scans` exigem `Authorization: Bearer <token>`; a rota da foto (`/images`) é autorizada pela assinatura do link.
 
 ## 1. POST /api/scans
 
@@ -23,7 +23,7 @@ Cria o scan (`PENDING`) e devolve a URL de upload. A URL vale 2 horas e só serv
 {
   "scanId": "3f1c9a2e-8b7d-4c11-9e0a-5d6f7a8b9c01",
   "imagePath": "<userId>/3f1c9a2e-8b7d-4c11-9e0a-5d6f7a8b9c01.jpg",
-  "uploadUrl": "https://<subdominio>.discloud.app/api/images/<scanId>?exp=<unix>&sig=<hmac>",
+  "uploadUrl": "https://<subdominio>.discloud.dev/api/images/<scanId>?exp=<unix>&sig=<hmac>",
   "expiresIn": 7200
 }
 ```

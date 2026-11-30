@@ -1,19 +1,8 @@
-# Quebra de linha padronizada (LF no repositório). Evita o git mostrar o arquivo
-# inteiro como alterado quando alguém edita no Windows.
 * text=auto eol=lf
-*.bat text eol=crlf
-*.cmd text eol=crlf
-gradlew text eol=lf
-*.sh text eol=lf
-
-# Binários
 *.png binary
 *.jpg binary
 *.jpeg binary
-*.webp binary
-*.gif binary
-*.ico binary
-*.jar binary
 *.onnx binary
+*.pt binary
+*.jar binary
 *.zip binary
-*.pdf binary

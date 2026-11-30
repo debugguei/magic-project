@@ -169,10 +169,22 @@ console.log('== magic-visao.zip (pré-processamento YOLO/OpenCV, opcional)');
 if (fs.existsSync(path.join(VISION, 'servidor_visao.py'))) {
   const vBefore = problems.length;
   checkConfig(path.join(VISION, 'discloud.config'), 'Visão');
+  let files = [];
   if (problems.length === vBefore) {
     const keep = ['servidor_visao.py', 'discloud.config', 'requirements.txt', 'scr', 'models'];
-    const files = collect(VISION, new Set(['__pycache__', '.git', '.venv', 'dataset', 'resultados', 'runs', 'notebooks', 'amostras', 'tests', 'utils']))
+    files = collect(VISION, new Set(['__pycache__', '.git', '.venv', 'dataset', 'resultados', 'runs', 'notebooks', 'amostras', 'tests', 'utils']))
       .filter(f => keep.some(k => f.name === k || f.name.startsWith(k + '/')));
+    const vEnv = readEnv(path.join(VISION, '.env'));
+    if (!vEnv || !vEnv.VISION_TOKEN || vEnv.VISION_TOKEN.includes('<')) {
+      fail('Visão: preencha VISION_TOKEN em repo-processamento-imagem/.env (sem token o serviço fica aberto pra qualquer um)');
+    } else if (wEnv && wEnv.VISION_TOKEN !== vEnv.VISION_TOKEN) {
+      fail('VISION_TOKEN diferente entre o worker e a visão: o worker seria recusado (401)');
+    } else {
+      const slim = `PORT=8080\nVISION_TOKEN=${vEnv.VISION_TOKEN}\n`;
+      files.push({ name: '.env', data: Buffer.from(slim), mtime: new Date() });
+    }
+  }
+  if (problems.length === vBefore) {
     writeZip(path.join(DIST, 'magic-visao.zip'), files);
     const temYolo = files.some(f => f.name === 'models/card_detector.onnx');
     console.log(`   ok: dist/magic-visao.zip (${files.length} arquivos, YOLO ${temYolo ? 'incluído' : 'ausente: só detector clássico'})`);
