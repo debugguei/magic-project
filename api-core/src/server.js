@@ -20,6 +20,12 @@ import { adminRoutes } from './routes/admin.js';
 
 const app = express();
 app.set('trust proxy', true);
+try {
+  const { default: compression } = await import('compression');
+  app.use(compression());
+} catch {
+  console.warn('compression não instalada (rode npm install): respostas sem gzip');
+}
 app.use(cors({ origin: config.corsOrigins === '*' ? true : config.corsOrigins.split(',').map(s => s.trim()) }));
 app.use(express.json({ limit: '1mb' }));
 

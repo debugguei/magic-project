@@ -55,3 +55,19 @@ export function scryfallToMtgCard(c) {
     source: 'scryfall',
   };
 }
+
+export async function scryfallPost(path, body) {
+  const res = await throttled(() =>
+    fetch(BASE + path, {
+      method: 'POST',
+      headers: {
+        'User-Agent': 'MagicCardsApi/1.0 (projeto academico ESEG)',
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+  if (!res.ok) throw new Error(`Scryfall respondeu ${res.status}`);
+  return res.json();
+}
