@@ -118,3 +118,13 @@ alter table posts            enable row level security;
 alter table likes            enable row level security;
 alter table comments         enable row level security;
 alter table follows          enable row level security;
+
+-- Recuperação de senha: guarda só o hash (sha256) do código do link; o link vale 1 hora e some ao ser usado
+create table if not exists password_resets (
+  token_hash text primary key,
+  user_id    uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists password_resets_user_idx on password_resets (user_id);
+alter table password_resets enable row level security;

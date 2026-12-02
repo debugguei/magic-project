@@ -17,5 +17,8 @@ export const config = {
   corsOrigins: process.env.CORS_ORIGINS ?? '*',
   adminEmail: (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD ?? '',
+  brevoApiKey: (process.env.BREVO_API_KEY ?? '').trim(),
+  mailFrom: (process.env.MAIL_FROM ?? '').trim(),
+  mailFromName: (process.env.MAIL_FROM_NAME ?? 'Grimório').trim() || 'Grimório',
   adminUsername: (process.env.ADMIN_USERNAME ?? 'admin').trim() || 'admin',
 };

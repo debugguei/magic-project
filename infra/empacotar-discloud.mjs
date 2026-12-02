@@ -123,6 +123,9 @@ else {
   for (const k of ['DATABASE_URL', 'RABBITMQ_URL', 'JWT_SECRET']) {
     if (!apiEnv[k] || apiEnv[k].includes('<')) fail(`API: preencha ${k} no api-core/.env`);
   }
+  for (const k of ['BREVO_API_KEY', 'MAIL_FROM']) {
+    if (!apiEnv[k] || apiEnv[k].includes('<')) warn(`API: sem ${k} no api-core/.env: o "esqueci minha senha" não manda e-mail`);
+  }
 }
 if (fs.existsSync(path.join(WEB, 'index.html'))) {
   const pub = path.join(API, 'public');

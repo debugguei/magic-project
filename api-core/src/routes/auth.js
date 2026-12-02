@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { query } from '../db.js';
+import crypto from 'node:crypto';
+import { query, tx } from '../db.js';
+import { config } from '../config.js';
+import { mailReady, sendMail } from '../mail.js';
 import { HttpError, signToken, toHandle } from '../auth.js';
 
 export const authRoutes = Router();
@@ -53,4 +56,98 @@ authRoutes.post('/login', async (req, res) => {
   }
   const profile = publicProfile(user);
   res.json({ token: signToken(profile), user: profile });
+});
+
+// ---------- Recuperação de senha ----------
+const RESET_TTL_MIN = 60;
+const RESET_COOLDOWN_S = 60;
+const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// limite simples por IP (em memória): 10 pedidos a cada 15 minutos
+const WINDOW_MS = 15 * 60 * 1000;
+const hits = new Map();
+function tooMany(ip) {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
+  list.push(now);
+  hits.set(ip, list);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some(t => now - t < WINDOW_MS)) hits.delete(k);
+  return list.length > 10;
+}
+
+async function sendResetMail(to, name, link) {
+  if (!mailReady()) {
+    console.warn(`E-mail não configurado: link de recuperação de ${to}: ${link}`);
+    return;
+  }
+  await sendMail({
+    to,
+    subject: 'Recuperar sua senha do Grimório',
+    text:
+      `Olá, ${name}!\n\nPediram pra trocar a senha da sua conta no Grimório. ` +
+      `Abra o link abaixo pra criar uma senha nova (vale por ${RESET_TTL_MIN} minutos e só funciona uma vez):\n\n${link}\n\n` +
+      `Se não foi você, pode ignorar este e-mail: sua senha continua a mesma.`,
+    html:
+      `<p>Olá, ${esc(name)}!</p>` +
+      `<p>Pediram pra trocar a senha da sua conta no Grimório. Clique no botão pra criar uma senha nova ` +
+      `(vale por ${RESET_TTL_MIN} minutos e só funciona uma vez).</p>` +
+      `<p><a href="${esc(link)}" style="background:#f5a623;color:#101522;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Criar senha nova</a></p>` +
+      `<p style="color:#666;font-size:12px">Se o botão não abrir, copie este endereço no navegador:<br>${esc(link)}</p>` +
+      `<p style="color:#666;font-size:12px">Se não foi você, pode ignorar este e-mail: sua senha continua a mesma.</p>`,
+  });
+}
+
+// Sempre responde ok, exista a conta ou não (ninguém descobre quem tem conta)
+authRoutes.post('/forgot', async (req, res) => {
+  if (tooMany(req.ip)) throw new HttpError(429, 'Muitos pedidos. Tente de novo em alguns minutos.');
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'E-mail inválido');
+
+  await query('delete from password_resets where expires_at < now()');
+  const [user] = await query('select id, username from users where email = $1', [email]);
+  if (user) {
+    const [recent] = await query(
+      'select 1 as n from password_resets where user_id = $1 and created_at > now() - make_interval(secs => $2::double precision) limit 1',
+      [user.id, RESET_COOLDOWN_S],
+    );
+    if (!recent) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await tx(async c => {
+        await c.query('delete from password_resets where user_id = $1', [user.id]);
+        await c.query(
+          'insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(mins => $3::int))',
+          [sha256(token), user.id, RESET_TTL_MIN],
+        );
+      });
+      const base = config.publicUrl || `${req.protocol}://${req.get('host')}`;
+      sendResetMail(email, user.username, `${base}/reset-password?token=${token}`).catch(err =>
+        console.error('recuperação de senha:', err.message),
+      );
+    }
+  }
+  res.json({ ok: true });
+});
+
+// Usa o link: troca a senha no banco. O código é apagado ao usar (só vale uma vez)
+authRoutes.post('/reset', async (req, res) => {
+  const token = String(req.body?.token ?? '');
+  const password = String(req.body?.password ?? '');
+  if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(400, 'Link inválido ou expirado');
+  if (password.length < 6) throw new HttpError(400, 'A senha precisa de pelo menos 6 caracteres');
+  if (password.length > 72) throw new HttpError(400, 'A senha pode ter no máximo 72 caracteres');
+
+  const hash = await bcrypt.hash(password, 10);
+  const done = await tx(async c => {
+    const { rows } = await c.query(
+      'delete from password_resets where token_hash = $1 and expires_at > now() returning user_id',
+      [sha256(token)],
+    );
+    if (!rows.length) return false;
+    await c.query('update users set password_hash = $2 where id = $1', [rows[0].user_id, hash]);
+    await c.query('delete from password_resets where user_id = $1', [rows[0].user_id]);
+    return true;
+  });
+  if (!done) throw new HttpError(400, 'Link inválido ou expirado');
+  res.json({ ok: true });
 });
