@@ -11,7 +11,7 @@ Da foto até a coleção, o sistema:
 3. confere a carta no Scryfall (e numa segunda fonte, quando o Scryfall não encontra) para completar os dados: nome, edição, número de colecionador, idioma, custo de mana, tipo, raridade e imagem oficial;
 4. salva na coleção do usuário.
 
-Além disso, o app tem decks e busca de cartas, e está disponível em português e inglês. A API também já oferece a parte social (posts, curtidas, comentários e seguir outros jogadores); a tela do feed ainda não existe no app.
+Além disso, o app tem decks, busca de cartas, preço estimado, configurações da conta e recuperação de senha por e-mail, e está disponível em português e inglês. A versão atual é a **1.9** (veja o [`CHANGELOG.md`](./CHANGELOG.md)). A API também já oferece a parte social (posts, curtidas, comentários e seguir outros jogadores); a tela do feed ainda não existe no app.
 
 ## Por que a arquitetura é distribuída
 Ler uma carta leva alguns segundos (IA e consultas externas). Se a API esperasse esse tempo, o app travaria e cada pico de uso derrubaria o servidor. Por isso a API só recebe a foto, registra o pedido e responde na hora; o trabalho pesado vai para uma fila e é feito por workers independentes, que podem ser vários ao mesmo tempo. O app acompanha o andamento consultando o status do pedido.
@@ -28,8 +28,8 @@ App/Site (Ionic) ──HTTP──> API (Node) ──AMQP──> RabbitMQ ──>
 
 | Parte | Para que serve | Tecnologia |
 |---|---|---|
-| `repo-dev-mobile` | Interface do usuário: câmera, coleção, decks, busca e perfil | Ionic 8, Angular 18, Capacitor 6 |
-| `api-core` | Regras de negócio: contas, coleção, decks, feed e recebimento das fotos; publica os pedidos na fila | Node.js, Express, JWT |
+| `repo-dev-mobile` | Interface do usuário: câmera, coleção, decks, busca, perfil e configurações | Ionic 8, Angular 18, Capacitor 6 |
+| `api-core` | Regras de negócio: contas e recuperação de senha, coleção, preços, decks, feed e recebimento das fotos; publica os pedidos na fila | Node.js, Express, JWT |
 | `repo-comp-distribuida` | Worker que consome a fila e transforma foto em carta, com paralelismo e tolerância a falhas | Java 17, RabbitMQ |
 | `repo-processamento-imagem` | Detecta a carta na foto, corrige a perspectiva e melhora a imagem antes da leitura; também guarda treino e avaliação | Python, OpenCV, YOLOv8 (ONNX) |
 | `infra` | Esquema do banco, empacotamento para hospedagem, scripts de teste de ponta a ponta e workflow do APK | SQL, Node, Bash |
@@ -38,8 +38,9 @@ App/Site (Ionic) ──HTTP──> API (Node) ──AMQP──> RabbitMQ ──>
 ### Serviços usados
 - **RabbitMQ (CloudAMQP):** fila durável de scans, com confirmação manual, novas tentativas e fila de mensagens mortas.
 - **PostgreSQL (Neon):** usuários, coleção, decks, feed, status dos scans e as próprias fotos.
+- **Brevo:** envio do e-mail de recuperação de senha.
 - **Groq:** modelo com visão que lê a carta; Gemini entra como reserva.
-- **Scryfall e magicthegathering.io:** bancos de dados de cartas usados para confirmar e completar a leitura.
+- **Scryfall e magicthegathering.io:** bancos de dados de cartas usados para confirmar e completar a leitura. O preço estimado também vem do Scryfall (em dólar, convertido para real com a cotação do dia).
 - **Discloud:** hospedagem da API com o site, do worker e do serviço de visão.
 - **GitHub Actions:** gera o APK Android.
 
@@ -51,6 +52,9 @@ App/Site (Ionic) ──HTTP──> API (Node) ──AMQP──> RabbitMQ ──>
 5. O app, que consultava o status, mostra o resultado.
 
 Status de um scan: `PENDING` → `QUEUED` → `PROCESSING` → `DONE`, ou `NEEDS_REVIEW` (não conseguiu ler o nome), `NO_TEXT` (não achou texto) e `ERROR`.
+
+## Recuperação de senha
+Na tela de login, "Esqueci minha senha" pede o e-mail; a API manda (pelo Brevo) um link que abre a página de senha nova no navegador. O link vale 1 hora e só funciona uma vez; no banco fica apenas o hash dele. A resposta é sempre a mesma, exista a conta ou não. Precisa de `BREVO_API_KEY` e `MAIL_FROM` no `.env` da API.
 
 ## Garantias de confiabilidade
 - A mensagem só sai da fila depois que a carta foi salva; se um worker cair no meio, outro refaz.
