@@ -1,16 +1,12 @@
-# Gera o APK do app na nuvem do GitHub (não precisa de Android Studio).
-# Roda a cada push na main/master e também pelo botão "Run workflow" (aba Actions).
-# O APK fica em: Actions > última execução > Artifacts > magic-cards-apk
-#
-# Endereço da API no APK: src/environments/environment.prod.ts (apiUrl).
-# Ou, sem mexer no código: Settings > Secrets and variables > Actions > Variables > New variable
-#   nome API_URL, valor https://<seu-subdominio>.discloud.dev/api
 name: APK Android
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   apk:
@@ -37,21 +33,34 @@ jobs:
 
       - name: Endereço da API
         env:
-          API_URL: ${{ vars.API_URL }}
+          API_URL: ${{ vars.API_URL || 'https://grimorio.discloud.dev/api' }}
         run: |
-          if [ -n "$API_URL" ]; then
-            sed -i "s#https://SEU-SUBDOMINIO.discloud.dev/api#${API_URL}#" src/environments/environment.prod.ts
-          fi
+          sed -i "s#apiUrl: .*#apiUrl: '${API_URL}',#" src/environments/environment.prod.ts
           if grep -q "SEU-SUBDOMINIO" src/environments/environment.prod.ts; then
-            echo "::warning::environment.prod.ts ainda tem SEU-SUBDOMINIO: o APK vai abrir, mas não vai achar a API. Configure a variável API_URL ou edite o arquivo."
+            echo "::warning::environment.prod.ts ainda tem SEU-SUBDOMINIO."
           fi
           grep "apiUrl" src/environments/environment.prod.ts
+
+      - name: Carimbo de versão
+        run: node scripts/gen-version.mjs
 
       - name: Build web (produção)
         run: npx ng build --configuration production
 
       - name: Copiar o site pro projeto Android
         run: npx cap sync android
+
+      - name: Chave de assinatura (fixa)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/grimorio.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/grimorio.keystore" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem ANDROID_KEYSTORE_BASE64: o APK sai com chave aleatoria e NAO instala por cima da versao anterior."
+          fi
 
       - name: Build do APK
         working-directory: android
@@ -66,3 +75,11 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Link fixo pro download (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk grimorio.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest grimorio.apk --title "Grimório (APK mais recente)" --notes "Build ${{ github.run_number }}" --latest

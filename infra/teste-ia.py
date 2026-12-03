@@ -1,4 +1,4 @@
-# testa a IA de leitura sozinha e confere o resultado no Scryfall
+
 import base64
 import json
 import os
@@ -12,7 +12,7 @@ import urllib.request
 MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 KEY = os.getenv("GROQ_API_KEY", "").strip()
 
-# mesmo texto do Prompts.java do worker
+
 PROMPT = """You read a photo of a Magic: The Gathering card and extract its data as JSON.
 The card can be in any language. The most reliable data is the small footer in the bottom-left
 corner, for example "047/277 U" on one line and "MID \u2022 PT" below it:
@@ -33,7 +33,7 @@ Respond ONLY with a JSON object with the keys: printed_name, edition, collector_
 
 Extract the data of this Magic card as JSON."""
 
-UA = "MagicCardsWorker/1.0 (projeto academico ESEG)"  # o Cloudflare do Groq barra o User-Agent padrão do Python (erro 1010)
+UA = "MagicCardsWorker/1.0 (projeto academico ESEG)"
 
 LANGS = {"JP": "ja", "JA": "ja", "KR": "ko", "KO": "ko", "CS": "zhs", "CT": "zht", "SP": "es"}
 
@@ -71,7 +71,7 @@ def extract_json(txt: str) -> dict:
 
 def norm(t: str) -> str:
     import unicodedata
-    # tira acento mas mantém letras de qualquer alfabeto (japonês, russo, coreano...)
+
     t = "".join(ch for ch in unicodedata.normalize("NFKD", t or "") if not unicodedata.combining(ch)).lower()
     return re.sub(r"[\W_]", "", t)
 
@@ -113,7 +113,7 @@ def scryfall(card: dict):
             cands += [face.get("name", ""), face.get("printed_name", "")]
         return any(similar(printed, c) for c in cands if c)
 
-    # 1) rodapé: set + número (+ idioma) = a impressão exata
+
     footer = None
     if sets and num:
         paths = ([f"/cards/{sets}/{num}/{lang}"] if lang and lang != "en" else []) + [f"/cards/{sets}/{num}"]
@@ -125,7 +125,7 @@ def scryfall(card: dict):
                 print(f"   {path}: {footer.get('name')} (nome impresso não veio ou não bate; confirmando pelo nome)")
                 break
 
-    # 2) pelo nome impresso (qualquer idioma)
+
     by_name = None
     if printed:
         if not lang or lang == "en":
@@ -134,7 +134,7 @@ def scryfall(card: dict):
             res = get("/cards/search?q=" + urllib.parse.quote(f'lang:{lang or "any"} "{printed}"'))
             by_name = res["data"][0] if res and res.get("data") else None
 
-    # 3) rodapé e nome apontam pra mesma carta? fica com a impressão exata do rodapé
+
     if footer and by_name and oracle_id(footer) and oracle_id(footer) == oracle_id(by_name):
         return "rodapé confirmado pelo nome", footer
     if by_name:

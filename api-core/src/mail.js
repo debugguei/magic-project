@@ -1,6 +1,5 @@
 import { config } from './config.js';
 
-// Envio de e-mail pela API HTTP do Brevo (sem biblioteca, só fetch).
 export const mailReady = () => Boolean(config.brevoApiKey && config.mailFrom);
 
 export async function sendMail({ to, subject, text, html }) {

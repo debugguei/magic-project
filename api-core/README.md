@@ -30,7 +30,8 @@ Contrato completo, com os formatos de entrada e saída, em `docs/contracts/`. As
 | `GET /api/health` | | Mostra se o banco e o RabbitMQ estão respondendo |
 | `POST /api/auth/register`, `POST /api/auth/login` | | Cria conta e entra; devolve token e usuário |
 | `POST /api/auth/forgot`, `POST /api/auth/reset` | | Pede o link de recuperação por e-mail; troca a senha com o código do link (vale 1 h, uso único) |
-| `GET /api/cards/search`, `GET /api/cards/prints`, `GET /api/cards/:id` | | Busca, edições/artes e detalhe de cartas (Scryfall) |
+| `GET /api/cards/search` | | Busca com filtros: `q`, `colors`, `format`, `type`, `cmc`, `set`, `rarity`, `prints=1` (cada edição separada) |
+| `GET /api/cards/sets`, `/prints`, `/pt`, `/:id` | | Lista de edições, artes de uma carta, tradução em português de cartas salvas e detalhe |
 | `GET /api/profile`, `PATCH /api/profile/username`, `/handle`, `/email`, `POST /api/profile/password` | ✓ | Perfil e configurações da conta (e-mail e senha pedem a senha atual) |
 | `GET/POST /api/collection`, `POST /api/collection/bulk` | ✓ | Coleção do usuário |
 | `GET /api/collection/prices`, `PATCH /api/collection/:id/image`, `DELETE /api/collection/:id` | ✓ | Preços, troca da foto da carta e exclusão |
@@ -40,6 +41,12 @@ Contrato completo, com os formatos de entrada e saída, em `docs/contracts/`. As
 | `GET /api/feed`, `POST /api/posts`, `GET /api/posts/:id` | ✓ | Feed e posts |
 | `POST/DELETE /api/posts/:id/like`, `GET/POST /api/posts/:id/comments` | ✓ | Curtidas e comentários |
 | `GET /api/users/:id/posts`, `POST/DELETE /api/users/:id/follow` | ✓ | Perfil social e seguir |
+
+## Segurança
+- Cabeçalhos de segurança em todas as respostas e limite de requisições por IP (geral e mais rígido no login, cadastro e recuperação de senha).
+- Senhas com bcrypt (6 a 72 caracteres); o login leva o mesmo tempo exista a conta ou não.
+- Token JWT (HS256) deixa de valer quando a senha é trocada.
+- Em produção, definir `JWT_SECRET` longo e `CORS_ORIGINS` com só os endereços do app.
 
 ## Dados e serviços
 | O quê | Onde |

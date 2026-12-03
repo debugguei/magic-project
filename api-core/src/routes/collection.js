@@ -36,7 +36,6 @@ collectionRoutes.post('/bulk', async (req, res) => {
   res.status(201).json(await loadCollection(req.userId));
 });
 
-// Valor estimado da coleção (preços do Scryfall; real = conversão do dólar)
 collectionRoutes.get('/prices', async (req, res) => {
   const rows = await query(
     `select card_id, card, scan_id, quantity from collection_cards where user_id = $1`,
@@ -72,7 +71,6 @@ collectionRoutes.get('/prices', async (req, res) => {
   });
 });
 
-// Troca a imagem (outra impressão da carta). Só aceita imagens do Scryfall.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 collectionRoutes.patch('/:id/image', async (req, res) => {
   const id = safeId(req.params.id);
@@ -98,7 +96,6 @@ collectionRoutes.patch('/:id/image', async (req, res) => {
   res.json({ ok: true, ...patch });
 });
 
-// Tira a carta da coleção (todas as cópias)
 collectionRoutes.delete('/:id', async (req, res) => {
   const id = safeId(req.params.id);
   if (!id) throw new HttpError(400, 'Id inválido');

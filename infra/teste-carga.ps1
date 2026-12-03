@@ -1,4 +1,3 @@
-# teste de carga: manda varios scans ao mesmo tempo pela API
 param(
   [Parameter(Mandatory = $true)][string[]]$Foto,
   [int]$Qtd = 10,
@@ -10,7 +9,6 @@ $email = "teste-scan@exemplo.com"
 $senha = "teste123"
 $fotos = @($Foto | ForEach-Object { (Resolve-Path $_).Path })
 
-# login uma vez (ou cria o usuario de teste)
 $cred = @{ email = $email; password = $senha } | ConvertTo-Json
 try {
   $token = (Invoke-RestMethod -Method Post -Uri "$Api/auth/login" -ContentType "application/json" -Body $cred).token
@@ -20,7 +18,6 @@ if (-not $token) {
   $token = (Invoke-RestMethod -Method Post -Uri "$Api/auth/register" -ContentType "application/json" -Body $novo).token
 }
 
-# o que cada "pessoa" faz: pede, envia a foto, avisa a API e espera o resultado
 $bloco = {
   param($i, $foto, $api, $token)
   $h = @{ Authorization = "Bearer $token" }

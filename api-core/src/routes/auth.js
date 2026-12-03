@@ -4,7 +4,11 @@ import crypto from 'node:crypto';
 import { query, tx } from '../db.js';
 import { config } from '../config.js';
 import { mailReady, sendMail } from '../mail.js';
-import { HttpError, signToken, toHandle } from '../auth.js';
+import { HttpError, forgetPasswordChange, signToken, toHandle } from '../auth.js';
+import { rateLimit } from '../security.js';
+
+const DUMMY_HASH = bcrypt.hashSync('senha-falsa-para-igualar-o-tempo', 10);
+const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 40 });
 
 export const authRoutes = Router();
 
@@ -27,10 +31,11 @@ function readCredentials(body) {
   const password = String(body?.password ?? '');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'E-mail inválido');
   if (password.length < 6) throw new HttpError(400, 'A senha precisa de pelo menos 6 caracteres');
+  if (password.length > 72) throw new HttpError(400, 'A senha pode ter no máximo 72 caracteres');
   return { email, password };
 }
 
-authRoutes.post('/register', async (req, res) => {
+authRoutes.post('/register', authLimit, async (req, res) => {
   const { email, password } = readCredentials(req.body);
   const username = String(req.body.username ?? email.split('@')[0]).trim().slice(0, 40) || 'Planeswalker';
   const hash = await bcrypt.hash(password, 10);
@@ -48,23 +53,22 @@ authRoutes.post('/register', async (req, res) => {
   }
 });
 
-authRoutes.post('/login', async (req, res) => {
+authRoutes.post('/login', authLimit, async (req, res) => {
   const { email, password } = readCredentials(req.body);
   const [user] = await query('select * from users where email = $1', [email]);
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+  const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+  if (!user || !ok) {
     throw new HttpError(401, 'E-mail ou senha errados');
   }
   const profile = publicProfile(user);
   res.json({ token: signToken(profile), user: profile });
 });
 
-// ---------- Recuperação de senha ----------
 const RESET_TTL_MIN = 60;
 const RESET_COOLDOWN_S = 60;
 const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// limite simples por IP (em memória): 10 pedidos a cada 15 minutos
 const WINDOW_MS = 15 * 60 * 1000;
 const hits = new Map();
 function tooMany(ip) {
@@ -98,7 +102,6 @@ async function sendResetMail(to, name, link) {
   });
 }
 
-// Sempre responde ok, exista a conta ou não (ninguém descobre quem tem conta)
 authRoutes.post('/forgot', async (req, res) => {
   if (tooMany(req.ip)) throw new HttpError(429, 'Muitos pedidos. Tente de novo em alguns minutos.');
   const email = String(req.body?.email ?? '').trim().toLowerCase();
@@ -129,8 +132,7 @@ authRoutes.post('/forgot', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Usa o link: troca a senha no banco. O código é apagado ao usar (só vale uma vez)
-authRoutes.post('/reset', async (req, res) => {
+authRoutes.post('/reset', authLimit, async (req, res) => {
   const token = String(req.body?.token ?? '');
   const password = String(req.body?.password ?? '');
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(400, 'Link inválido ou expirado');
@@ -144,7 +146,8 @@ authRoutes.post('/reset', async (req, res) => {
       [sha256(token)],
     );
     if (!rows.length) return false;
-    await c.query('update users set password_hash = $2 where id = $1', [rows[0].user_id, hash]);
+    await c.query('update users set password_hash = $2, password_changed_at = now() where id = $1', [rows[0].user_id, hash]);
+    forgetPasswordChange(rows[0].user_id);
     await c.query('delete from password_resets where user_id = $1', [rows[0].user_id]);
     return true;
   });

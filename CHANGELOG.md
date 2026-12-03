@@ -3,6 +3,11 @@
 ## 1.9 (2026-12-02)
 
 App (repo-dev-mobile)
+- Busca separada em **Cartas** e **Coleção**, com filtros de formato, cores, tipo, custo de mana, edição e raridade; opção de mostrar cada edição separada
+- Nome, tipo e texto da carta em português quando existe edição em português
+- Preço também no detalhe de cartas que ainda não estão na coleção
+- Atualização do APK passa a instalar por cima (chave de assinatura fixa, versionCode crescente, link fixo em Releases)
+- Segurança: limite de tentativas no login, sessão encerrada ao trocar a senha, cabeçalhos de segurança, senha de até 72 caracteres
 - **Esqueci minha senha**: link por e-mail (Brevo) → página pra criar senha nova → salva no banco. Link vale 1 h, uso único, guardado só como hash.
 - Resultado do scan aparece no topo da tela, o detalhe da carta abre direto e tem botão de voltar
 - Botão "Escanear outra carta"

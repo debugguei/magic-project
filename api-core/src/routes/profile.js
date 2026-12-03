@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
-import { HttpError } from '../auth.js';
+import { HttpError, forgetPasswordChange, signToken } from '../auth.js';
+import { rateLimit } from '../security.js';
 import { countCards } from '../cards.js';
 import { publicProfile } from './auth.js';
 
@@ -49,7 +50,6 @@ async function checkPassword(userId, password) {
   }
 }
 
-// @usuario (único)
 profileRoutes.patch('/handle', async (req, res) => {
   const raw = String(req.body?.handle ?? '').trim().replace(/^@/, '').toLowerCase();
   if (!/^[a-z0-9_]{3,30}$/.test(raw)) throw new HttpError(400, 'Use de 3 a 30 letras minúsculas, números ou _');
@@ -73,11 +73,12 @@ profileRoutes.patch('/email', async (req, res) => {
   }
 });
 
-profileRoutes.post('/password', async (req, res) => {
+profileRoutes.post('/password', rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), async (req, res) => {
   const next = String(req.body?.newPassword ?? '');
   if (next.length < 6) throw new HttpError(400, 'A senha nova precisa de pelo menos 6 caracteres');
   if (next.length > 72) throw new HttpError(400, 'A senha nova pode ter no máximo 72 caracteres');
   await checkPassword(req.userId, req.body?.currentPassword);
-  await query('update users set password_hash = $2 where id = $1', [req.userId, await bcrypt.hash(next, 10)]);
-  res.json({ ok: true });
+  const [u] = await query('update users set password_hash = $2, password_changed_at = now() where id = $1 returning id, username', [req.userId, await bcrypt.hash(next, 10)]);
+  forgetPasswordChange(req.userId);
+  res.json({ ok: true, token: signToken(u) });
 });

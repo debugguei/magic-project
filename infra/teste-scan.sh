@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# testa o fluxo de scan de ponta a ponta pela API
 set -euo pipefail
 
 FOTO=${1:?passe o caminho de uma foto de carta}

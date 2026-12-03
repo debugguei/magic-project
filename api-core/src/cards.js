@@ -51,6 +51,7 @@ export function cleanCard(c) {
   const pick = [
     'id', 'name', 'multiverseid', 'layout', 'manaCost', 'cmc', 'colors', 'type', 'types', 'subtypes',
     'rarity', 'text', 'flavor', 'artist', 'number', 'power', 'toughness', 'imageUrl', 'set', 'source',
+    'setName', 'oracleId', 'legalities',
   ];
   const out = {};
   for (const k of pick) if (c?.[k] !== undefined) out[k] = c[k];

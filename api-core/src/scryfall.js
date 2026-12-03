@@ -30,6 +30,14 @@ export async function scryfallGet(path) {
   return body;
 }
 
+const SHOWN_FORMATS = new Set(['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper']);
+const num = v => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+function toPrice(p) {
+  const usd = num(p?.usd) ?? num(p?.usd_foil) ?? num(p?.usd_etched);
+  const eur = num(p?.eur) ?? num(p?.eur_foil);
+  return usd == null && eur == null ? undefined : { usd, eur };
+}
+
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 
 export function scryfallToMtgCard(c) {
@@ -52,6 +60,12 @@ export function scryfallToMtgCard(c) {
     toughness: c.toughness ?? face?.toughness,
     imageUrl: c.image_uris?.normal ?? face?.image_uris?.normal,
     set: (c.set ?? '').toUpperCase(),
+    setName: c.set_name,
+    oracleId: c.oracle_id ?? face?.oracle_id,
+    legalities: Object.entries(c.legalities ?? {})
+      .filter(([f]) => SHOWN_FORMATS.has(f))
+      .map(([format, legality]) => ({ format, legality })),
+    price: toPrice(c.prices),
     source: 'scryfall',
   };
 }

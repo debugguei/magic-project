@@ -1,11 +1,10 @@
 import { scryfallPost } from './scryfall.js';
 
-// Preço vem do Scryfall (campo "prices", em dólar). O real é uma conversão estimada.
 const TTL_MS = 6 * 60 * 60 * 1000;
 const RATE_TTL_MS = 12 * 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const cache = new Map(); // chave -> { at, price }
+const cache = new Map();
 const rate = { at: 0, value: null };
 
 function identifierFor(c) {
@@ -50,16 +49,15 @@ export async function usdToBrl() {
         return v;
       }
     } catch {
-      // tenta a próxima fonte
+
     }
   }
-  return rate.value; // última conhecida, ou null
+  return rate.value;
 }
 
-// cards: [{ id, scryfallId?, set?, number?, name? }] -> { [id]: { usd, eur } }
 export async function pricesFor(cards) {
   const out = {};
-  const todo = new Map(); // chave -> { ident, ids: [] }
+  const todo = new Map();
   const now = Date.now();
 
   for (const c of cards) {

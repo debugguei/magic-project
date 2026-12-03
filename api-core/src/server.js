@@ -17,9 +17,14 @@ import { scanRoutes } from './routes/scans.js';
 import { imageRoutes } from './routes/images.js';
 import { socialRoutes } from './routes/social.js';
 import { adminRoutes } from './routes/admin.js';
+import { rateLimit, securityHeaders } from './security.js';
 
 const app = express();
 app.set('trust proxy', true);
+app.disable('x-powered-by');
+app.use(securityHeaders);
+if (config.jwtSecret.length < 32) console.warn('JWT_SECRET curto: use pelo menos 32 caracteres aleatórios');
+if (config.corsOrigins === '*') console.warn('CORS_ORIGINS=* aceita qualquer site: em produção liste só os endereços do app');
 try {
   const { default: compression } = await import('compression');
   app.use(compression());
@@ -36,6 +41,7 @@ api.get('/health', async (req, res) => {
   const rabbit = await queueHealth();
   res.status(db.ok && rabbit.ok ? 200 : 503).json({ ok: db.ok && rabbit.ok, db, rabbit });
 });
+api.use(rateLimit({ windowMs: 60 * 1000, max: 600 }));
 api.use('/auth', authRoutes);
 api.use('/cards', cardRoutes);
 api.use('/images', imageRoutes);
